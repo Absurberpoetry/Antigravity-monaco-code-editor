@@ -42,27 +42,36 @@ A native **MCP App** plugin for **Google Antigravity App (`v2.34.0+`)** that upg
   - Runs strictly locally inside Antigravity's default-deny CSP sandbox (zero external network requests).
   - Built-in **English / 简体中文** UI switcher in the bottom-right status bar, plus automatic Antigravity light/dark theme syncing.
 
-### Installation
+### Installation (Antigravity Desktop App)
 
-Requires **Antigravity App `v2.34.0+`**. Pre-built `dist/` artifacts are included in this repo — **no Node dependency install or build step required**.
+Requires **Antigravity App `v2.34.0+`**. Pre-built `dist/` artifacts are included in this repo — **no Node dependency install, no CLI, and no build step required**.
 
-#### Option 1: Install via Antigravity CLI (Recommended)
+#### Option 1: Direct Desktop Import (Recommended — No CLI Needed)
+
+Clone the repository directly into Antigravity App's global plugins folder:
+
+- **Windows (CMD / PowerShell)**:
+  ```cmd
+  git clone https://github.com/Absurberpoetry/Antigravity-monaco-code-editor.git "%USERPROFILE%\.gemini\config\plugins\monaco-code-editor"
+  ```
+- **macOS / Linux**:
+  ```bash
+  git clone https://github.com/Absurberpoetry/Antigravity-monaco-code-editor.git ~/.gemini/config/plugins/monaco-code-editor
+  ```
+
+Don't use Git? Click **Code → Download ZIP** on GitHub and extract the folder to:
+- **Global (all projects)**: `%USERPROFILE%\.gemini\config\plugins\monaco-code-editor\` (macOS/Linux: `~/.gemini/config/plugins/monaco-code-editor/`)
+- **Single project only**: `<your-project>/.agents/plugins/monaco-code-editor/`
+
+> Make sure `plugin.json` is directly inside `monaco-code-editor/`. Antigravity Desktop App auto-discovers it immediately with **no restart required**. You can toggle or manage it anytime under **Customizations > Installed > Antigravity Monaco Code Editor**.
+
+#### Option 2: Optional — If You Also Have Antigravity CLI (`agy`) Installed
+
+Plugins installed via `agy` sync automatically to the Antigravity Desktop App:
 
 ```bash
 agy plugin install https://github.com/Absurberpoetry/Antigravity-monaco-code-editor
 ```
-
-#### Option 2: Manual Folder Import (Zero CLI)
-
-Clone or download this repository and place the folder into:
-
-- **Global (all projects)**:
-  - Windows: `%USERPROFILE%\.gemini\config\plugins\monaco-code-editor\`
-  - macOS / Linux: `~/.gemini/config/plugins/monaco-code-editor/`
-- **Workspace only (single project)**:
-  - `<your-project>/.agents/plugins/monaco-code-editor/`
-
-Antigravity auto-discovers the plugin immediately with **no restart required**. Toggle or manage it anytime under **Customizations > Installed > Antigravity Monaco Code Editor**.
 
 ### Quick Start
 
@@ -112,19 +121,25 @@ Antigravity auto-discovers the plugin immediately with **no restart required**. 
   - 全部资源离线打包，在 Antigravity 严格 CSP 沙箱内纯本地运行，零外部网络请求。
   - 自动跟随 Antigravity 深色与浅色主题配色；状态栏右下角支持一键实时切换 **`中文` / `EN`**。
 
-### 安装与导入
+### 安装与导入（Antigravity 桌面端专用）
 
-需要 **Antigravity App `v2.34.0+`**。仓库已自带预构建产物 `dist/`，**导入后无需装依赖、无需编译，开箱即用**。
+需要 **Antigravity App 桌面端 `v2.34.0+`**。仓库已自带预构建产物 `dist/`，**不需要装 `agy` CLI、不需要装依赖、不需要编译，放进插件目录即刻生效**。
 
-#### 方式一：Antigravity CLI 从 GitHub 一键导入（推荐）
+#### 方式一：桌面端直接导入（推荐，无需 CLI）
 
-```bash
-agy plugin install https://github.com/Absurberpoetry/Antigravity-monaco-code-editor
-```
+**用 Git 一行导入到桌面端全局插件目录**：
 
-#### 方式二：手动文件夹导入（无需 CLI）
+- **Windows（CMD / PowerShell）**：
+  ```cmd
+  git clone https://github.com/Absurberpoetry/Antigravity-monaco-code-editor.git "%USERPROFILE%\.gemini\config\plugins\monaco-code-editor"
+  ```
+- **macOS / Linux**：
+  ```bash
+  git clone https://github.com/Absurberpoetry/Antigravity-monaco-code-editor.git ~/.gemini/config/plugins/monaco-code-editor
+  ```
 
-下载本仓库 ZIP（或 `git clone`）后，将文件夹放到以下目录之一：
+**或者直接下载 ZIP 解压（不用 Git）**：
+在 GitHub 页面点击右上角绿色 **Code → Download ZIP**，解压后把文件夹放到以下目录之一（确保文件夹里面直接能看到 `plugin.json`）：
 
 - **全局生效（所有项目）**：
   - Windows：`%USERPROFILE%\.gemini\config\plugins\monaco-code-editor\`
@@ -132,7 +147,15 @@ agy plugin install https://github.com/Absurberpoetry/Antigravity-monaco-code-edi
 - **仅当前项目生效**：
   - `<你的项目>/.agents/plugins/monaco-code-editor/`
 
-放入后 Antigravity 会自动发现并加载，**无需重启**。可随时在左侧 **Customizations > Installed > Antigravity Monaco Code Editor** 中查看详情或一键开关。
+放入后 **Antigravity 桌面端无需重启**，在左侧边栏点 **Customizations > Installed** 即可看到 **`Antigravity Monaco Code Editor`** 并自动生效，随时可一键开关。
+
+#### 方式二（可选）：如果本机也装了 Antigravity CLI（`agy`）
+
+桌面端和 CLI 共用同一套插件目录，也可以直接用 CLI 拉取并自动同步到桌面端：
+
+```bash
+agy plugin install https://github.com/Absurberpoetry/Antigravity-monaco-code-editor
+```
 
 ### 开始使用
 
