@@ -1,0 +1,23 @@
+{
+  "name": "monaco-code-editor",
+  "version": "1.0.0",
+  "description": "VS Code Monaco Editor MCP App plugin for Google Antigravity App file tabs",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "install:local": "node build.mjs --install",
+    "test:mcp": "node scripts/test-mcp.mjs",
+    "validate": "node scripts/validate.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "monaco-editor": "^0.58.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

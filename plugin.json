@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "monaco-code-editor",
+  "displayName": "Antigravity Monaco Code Editor",
+  "version": "1.0.0",
+  "description": "VS Code Monaco editor for Antigravity file tabs with occurrence highlighting, multi-cursor editing, minimap, Quote, Side Question, and local save.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open a code file in this project so I can edit it with Antigravity Monaco Code Editor",
+    "List the main source files in this workspace so I can inspect them in side panel tabs",
+    "Explain how to customize the file extensions handled by Antigravity Monaco Code Editor"
+  ],
+  "author": {
+    "name": "Absurberpoetry",
+    "url": "https://github.com/Absurberpoetry"
+  },
+  "homepage": "https://github.com/Absurberpoetry/Antigravity-monaco-code-editor",
+  "repository": "https://github.com/Absurberpoetry/Antigravity-monaco-code-editor",
+  "license": "MIT",
+  "keywords": [
+    "monaco",
+    "code-editor",
+    "editor",
+    "ide",
+    "syntax-highlighting",
+    "multi-cursor",
+    "file-viewer"
+  ]
+}

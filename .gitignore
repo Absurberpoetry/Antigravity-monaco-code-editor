@@ -1,0 +1,9 @@
+node_modules/
+.tmp-ui/
+*.log
+.DS_Store
+Thumbs.db
+
+# Note: dist/ is intentionally committed so users can install directly via:
+#   agy plugin install https://github.com/<owner>/<repo>
+# without needing npm install or a local build step.
