@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -82,12 +84,31 @@ try {
   });
   const callRes = await waitId(5);
 
+  const sampleFile = path.join(__dirname, '..', 'plugin.json');
+  const sampleBuf = fs.readFileSync(sampleFile);
+  const sampleSha = crypto.createHash('sha256').update(sampleBuf).digest('hex');
+  send({
+    jsonrpc: '2.0',
+    id: 6,
+    method: 'tools/call',
+    params: {
+      name: 'locate_file',
+      arguments: {
+        name: 'plugin.json',
+        byteLength: sampleBuf.length,
+        sha256: sampleSha,
+      },
+    },
+  });
+  const locateRes = await waitId(6);
+
   const tool = tools.result.tools[0];
   const resItem = resources.result.resources[0];
   const htmlText = readRes.result.contents[0].text;
 
   const summary = {
     serverInfo: init.result.serverInfo,
+    toolsCount: tools.result.tools.length,
     toolName: tool.name,
     resourceUri: tool._meta?.ui?.resourceUri,
     entrypoints: tool._meta?.['com.google.antigravity/ui']?.entrypoints?.length,
@@ -96,12 +117,14 @@ try {
     htmlBytes: Buffer.byteLength(htmlText, 'utf8'),
     hasHtmlDoc: htmlText.startsWith('<!DOCTYPE html>') && htmlText.includes('Monaco Code Editor'),
     callStructured: callRes.result.structuredContent,
+    locateMatched: Boolean(locateRes.result.structuredContent?.path),
+    locatedPath: locateRes.result.structuredContent?.path || null,
     stderr,
   };
 
   console.log(JSON.stringify(summary, null, 2));
 
-  if (!summary.hasHtmlDoc || summary.htmlBytes >= 10 * 1024 * 1024 || summary.stderr) {
+  if (!summary.hasHtmlDoc || !summary.locateMatched || summary.htmlBytes >= 10 * 1024 * 1024 || summary.stderr) {
     process.exitCode = 1;
   }
 } finally {

@@ -127,7 +127,26 @@ const I18N = {
     explainSent: (ref: string) => `已发送 ${ref} 让 Agent 解释`,
     explainCopied: (ref: string) => `已复制提问到剪贴板 (${ref})`,
     copiedRef: (ref: string) => `已复制位置引用 ${ref}`,
+    copiedPath: '已复制文件路径',
+    copiedName: (name: string) => `已复制文件名 ${name}`,
+    pathUnavailable: '未能解析本地绝对路径',
+    revealedInExplorer: '已在资源管理器中定位文件',
+    revealFailed: (msg: string) => `打开资源管理器失败：${msg}`,
+    pasteHint: '请按 Ctrl+V 粘贴',
     copyFailed: '复制失败',
+    ctxQuote: 'Quote',
+    ctxSideQ: 'Side Question',
+    ctxExplain: '让 Agent 解释',
+    ctxCut: '剪切',
+    ctxCopy: '复制',
+    ctxPaste: '粘贴',
+    ctxSelectAll: '选中全部相同文本',
+    ctxSave: '保存文件',
+    ctxCopyPath: 'Copy File Path',
+    ctxCopyName: 'Copy File Name',
+    ctxReveal: '在资源管理器中打开',
+    ctxCopyRef: '复制文件行号引用',
+    ctxPalette: '命令面板',
     cursorSingle: (ln: number, col: number) => `行 ${ln}, 列 ${col}`,
     cursorMulti: (count: number, ln: number, col: number) => `${count} 个光标 · 行 ${ln}, 列 ${col}`,
     selectedOnly: (chars: number) => `已选 ${chars} 字符`,
@@ -191,7 +210,26 @@ const I18N = {
     explainSent: (ref: string) => `Asked agent to explain ${ref}`,
     explainCopied: (ref: string) => `Copied prompt to clipboard (${ref})`,
     copiedRef: (ref: string) => `Copied reference ${ref}`,
+    copiedPath: 'Copied file path',
+    copiedName: (name: string) => `Copied file name ${name}`,
+    pathUnavailable: 'Local file path unavailable',
+    revealedInExplorer: 'Revealed file in explorer',
+    revealFailed: (msg: string) => `Failed to open explorer: ${msg}`,
+    pasteHint: 'Press Ctrl+V to paste',
     copyFailed: 'Copy failed',
+    ctxQuote: 'Quote',
+    ctxSideQ: 'Side Question',
+    ctxExplain: 'Ask Agent to Explain',
+    ctxCut: 'Cut',
+    ctxCopy: 'Copy',
+    ctxPaste: 'Paste',
+    ctxSelectAll: 'Select All Matching Text',
+    ctxSave: 'Save File',
+    ctxCopyPath: 'Copy File Path',
+    ctxCopyName: 'Copy File Name',
+    ctxReveal: 'Reveal in File Explorer',
+    ctxCopyRef: 'Copy File:Line Reference',
+    ctxPalette: 'Command Palette',
     cursorSingle: (ln: number, col: number) => `Ln ${ln}, Col ${col}`,
     cursorMulti: (count: number, ln: number, col: number) => `${count} cursors · Ln ${ln}, Col ${col}`,
     selectedOnly: (chars: number) => `${chars} selected`,
@@ -365,13 +403,75 @@ function detectLanguage(fileName: string): string {
   return 'plaintext';
 }
 
-function decodeBase64Utf8(base64: string): string {
+function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
   }
+  return bytes;
+}
+
+function decodeUtf8Bytes(bytes: Uint8Array): string {
   return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+}
+
+// Pure-JS SHA-256 so hashing works reliably even in opaque-origin CSP iframes
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function sha256Hex(bytes: Uint8Array): string {
+  const len = bytes.length;
+  const bitLen = len * 8;
+  const paddedLen = Math.ceil((len + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLen);
+  buf.set(bytes);
+  buf[len] = 0x80;
+  const view = new DataView(buf.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+
+  const w = new Uint32Array(64);
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(offset + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+      const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, '0')).join('');
 }
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -443,6 +543,7 @@ const elBtnSave = document.getElementById('btn-save') as HTMLButtonElement;
 const elEditorWrap = document.getElementById('editor-wrap') as HTMLDivElement;
 const elEditorContainer = document.getElementById('editor-container') as HTMLDivElement;
 const elLoadingOverlay = document.getElementById('loading-overlay') as HTMLDivElement;
+const elCtxMenu = document.getElementById('ag-context-menu') as HTMLDivElement;
 const elSbCursor = document.getElementById('sb-cursor') as HTMLSpanElement;
 const elSbSelection = document.getElementById('sb-selection') as HTMLSpanElement;
 const elSbToast = document.getElementById('sb-toast') as HTMLSpanElement;
@@ -600,6 +701,7 @@ applyAntigravityMonacoTheme('dark');
 let currentThemeMode: 'dark' | 'light' = 'dark';
 let currentFileName = '';
 let currentResourceUri = '';
+let resolvedFilePath = '';
 let canWrite = false;
 let isEditMode = false;
 let isDirty = false;
@@ -622,6 +724,7 @@ const editor = monaco.editor.create(elEditorContainer, {
   theme: 'ag-sync',
   automaticLayout: true,
   readOnly: true,
+  contextmenu: false,
   fontSize: 13,
   lineHeight: 20,
   fontFamily: '"Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace',
@@ -1030,13 +1133,279 @@ async function handleCopyReference() {
   showToast(ok ? s.copiedRef(excerpt.ref) : s.copyFailed, !ok);
 }
 
-// Register Antigravity actions in Monaco's native right-click context menu
+async function handleCopyFileName() {
+  if (!currentFileName) return;
+  const s = t();
+  const ok = await copyTextToClipboard(currentFileName);
+  showToast(ok ? s.copiedName(currentFileName) : s.copyFailed, !ok);
+}
+
+async function handleCopyFilePath() {
+  const s = t();
+  if (!resolvedFilePath) {
+    showToast(s.pathUnavailable, true);
+    return;
+  }
+  const ok = await copyTextToClipboard(resolvedFilePath);
+  showToast(ok ? s.copiedPath : s.copyFailed, !ok);
+}
+
+async function handleRevealInExplorer() {
+  const s = t();
+  if (!resolvedFilePath) {
+    showToast(s.pathUnavailable, true);
+    return;
+  }
+  try {
+    const res = await app.callServerTool({
+      name: 'reveal_in_explorer',
+      arguments: { path: resolvedFilePath },
+    });
+    if (res?.isError) {
+      const msg = (res.content?.[0] as { text?: string } | undefined)?.text || 'error';
+      throw new Error(msg);
+    }
+    showToast(s.revealedInExplorer);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    showToast(s.revealFailed(msg), true);
+  }
+}
+
+async function resolveLocalFilePath(fileName: string, rawBytes: Uint8Array) {
+  resolvedFilePath = '';
+  const caps = app.getHostCapabilities();
+  if (!caps?.serverTools || !fileName) return;
+  try {
+    const sha256 = sha256Hex(rawBytes);
+    const res = await app.callServerTool({
+      name: 'locate_file',
+      arguments: {
+        name: fileName,
+        byteLength: rawBytes.length,
+        sha256,
+      },
+    });
+    const sc = res?.structuredContent as { path?: string | null } | undefined;
+    const found = typeof sc?.path === 'string' && sc.path.length > 0 ? sc.path : '';
+    if (found && fileName === currentFileName) {
+      resolvedFilePath = found;
+    }
+  } catch {
+    // Non-fatal: Copy File Path & Reveal remain gracefully disabled
+  }
+}
+
+async function handleCopySelection() {
+  const model = editor.getModel();
+  const sel = editor.getSelection();
+  if (!model || !sel || sel.isEmpty()) return;
+  const txt = model.getValueInRange(sel);
+  if (!txt) return;
+  await copyTextToClipboard(txt);
+}
+
+async function handleCutSelection() {
+  if (!canWrite || !isEditMode) return;
+  const model = editor.getModel();
+  const sel = editor.getSelection();
+  if (!model || !sel || sel.isEmpty()) return;
+  const txt = model.getValueInRange(sel);
+  if (!txt) return;
+  await copyTextToClipboard(txt);
+  editor.executeEdits('contextmenu-cut', [{ range: sel, text: '' }]);
+  editor.focus();
+}
+
+async function handlePasteClipboard() {
+  if (!canWrite || !isEditMode) return;
+  const sel = editor.getSelection();
+  if (!sel) return;
+  try {
+    if (navigator.clipboard?.readText) {
+      const clip = await navigator.clipboard.readText();
+      if (clip) {
+        editor.executeEdits('contextmenu-paste', [{ range: sel, text: clip }]);
+        editor.focus();
+        return;
+      }
+    }
+  } catch {
+    // Clipboard read may be blocked in sandboxed iframe
+  }
+  editor.focus();
+  editor.trigger('contextmenu', 'editor.action.clipboardPasteAction', null);
+  showToast(t().pasteHint);
+}
+
+// Antigravity-native rounded custom context menu (replaces Monaco's square VS Code menu)
+type CtxMenuEntry =
+  | { type: 'sep' }
+  | { type: 'item'; label: string; kbd?: string; enabled: boolean; run: () => void };
+
+function closeContextMenu() {
+  elCtxMenu.classList.add('hidden');
+  elCtxMenu.innerHTML = '';
+}
+
+function openContextMenu(clientX: number, clientY: number) {
+  hideSelectionPopover();
+  const s = t();
+  const model = editor.getModel();
+  const sel = editor.getSelection();
+  const hasSelection = Boolean(model && sel && !sel.isEmpty() && model.getValueInRange(sel).length > 0);
+  const canEditNow = canWrite && isEditMode;
+  const hasWordOrSel = Boolean(
+    hasSelection || (model && sel && model.getWordAtPosition(sel.getPosition())),
+  );
+  const hasFile = Boolean(currentFileName);
+  const hasLocalPath = Boolean(resolvedFilePath);
+
+  const entries: CtxMenuEntry[] = [
+    {
+      type: 'item',
+      label: s.ctxQuote,
+      kbd: 'Ctrl+L',
+      enabled: hasSelection,
+      run: () => void handleQuoteSelection(),
+    },
+    {
+      type: 'item',
+      label: s.ctxSideQ,
+      kbd: 'Ctrl+E',
+      enabled: hasSelection,
+      run: () => openSideQuestionDialog(),
+    },
+    {
+      type: 'item',
+      label: s.ctxExplain,
+      enabled: hasSelection,
+      run: () => void handleAskExplain(),
+    },
+    { type: 'sep' },
+    {
+      type: 'item',
+      label: s.ctxCut,
+      kbd: 'Ctrl+X',
+      enabled: canEditNow && hasSelection,
+      run: () => void handleCutSelection(),
+    },
+    {
+      type: 'item',
+      label: s.ctxCopy,
+      kbd: 'Ctrl+C',
+      enabled: hasSelection,
+      run: () => void handleCopySelection(),
+    },
+    {
+      type: 'item',
+      label: s.ctxPaste,
+      kbd: 'Ctrl+V',
+      enabled: canEditNow,
+      run: () => void handlePasteClipboard(),
+    },
+    {
+      type: 'item',
+      label: s.ctxSelectAll,
+      kbd: 'Ctrl+Shift+L',
+      enabled: hasWordOrSel,
+      run: () => selectAllMatches(),
+    },
+    {
+      type: 'item',
+      label: s.ctxSave,
+      kbd: 'Ctrl+S',
+      enabled: canWrite && isDirty && !isSaving,
+      run: () => void saveCurrentFile(),
+    },
+    { type: 'sep' },
+    {
+      type: 'item',
+      label: s.ctxCopyPath,
+      enabled: hasLocalPath,
+      run: () => void handleCopyFilePath(),
+    },
+    {
+      type: 'item',
+      label: s.ctxCopyName,
+      enabled: hasFile,
+      run: () => void handleCopyFileName(),
+    },
+    {
+      type: 'item',
+      label: s.ctxReveal,
+      enabled: hasLocalPath,
+      run: () => void handleRevealInExplorer(),
+    },
+    {
+      type: 'item',
+      label: s.ctxCopyRef,
+      enabled: Boolean(model && sel),
+      run: () => void handleCopyReference(),
+    },
+    { type: 'sep' },
+    {
+      type: 'item',
+      label: s.ctxPalette,
+      kbd: 'F1',
+      enabled: Boolean(model),
+      run: () => {
+        editor.focus();
+        editor.trigger('contextmenu', 'editor.action.quickCommand', null);
+      },
+    },
+  ];
+
+  elCtxMenu.innerHTML = '';
+  for (const entry of entries) {
+    if (entry.type === 'sep') {
+      const sep = document.createElement('div');
+      sep.className = 'ag-ctx-sep';
+      elCtxMenu.appendChild(sep);
+      continue;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = entry.enabled ? 'ag-ctx-item' : 'ag-ctx-item disabled';
+    btn.disabled = !entry.enabled;
+    btn.setAttribute('role', 'menuitem');
+
+    const lbl = document.createElement('span');
+    lbl.textContent = entry.label;
+    btn.appendChild(lbl);
+
+    if (entry.kbd) {
+      const kbd = document.createElement('span');
+      kbd.className = 'ag-ctx-kbd';
+      kbd.textContent = entry.kbd;
+      btn.appendChild(kbd);
+    }
+
+    if (entry.enabled) {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeContextMenu();
+        entry.run();
+      });
+    }
+    elCtxMenu.appendChild(btn);
+  }
+
+  elCtxMenu.classList.remove('hidden');
+  const menuRect = elCtxMenu.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const left = Math.max(8, Math.min(clientX, vw - menuRect.width - 8));
+  const top = Math.max(8, Math.min(clientY, vh - menuRect.height - 8));
+  elCtxMenu.style.left = `${Math.round(left)}px`;
+  elCtxMenu.style.top = `${Math.round(top)}px`;
+}
+
+// Keep keyboard shortcuts registered on Monaco (contextmenu itself is handled by our native-style menu)
 editor.addAction({
   id: 'antigravity.quote',
   label: 'Quote',
   keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyL],
-  contextMenuGroupId: '0_antigravity',
-  contextMenuOrder: 1,
   run: () => {
     void handleQuoteSelection();
   },
@@ -1046,30 +1415,8 @@ editor.addAction({
   id: 'antigravity.sideQuestion',
   label: 'Side Question',
   keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyE],
-  contextMenuGroupId: '0_antigravity',
-  contextMenuOrder: 2,
   run: () => {
     openSideQuestionDialog();
-  },
-});
-
-editor.addAction({
-  id: 'antigravity.askExplain',
-  label: 'Ask Agent to Explain',
-  contextMenuGroupId: '0_antigravity',
-  contextMenuOrder: 3,
-  run: () => {
-    void handleAskExplain();
-  },
-});
-
-editor.addAction({
-  id: 'antigravity.copyReference',
-  label: 'Copy File:Line Reference',
-  contextMenuGroupId: '0_antigravity',
-  contextMenuOrder: 4,
-  run: () => {
-    void handleCopyReference();
   },
 });
 
@@ -1077,8 +1424,6 @@ editor.addAction({
   id: 'antigravity.saveFile',
   label: 'Save File',
   keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
-  contextMenuGroupId: '9_cutcopypaste',
-  contextMenuOrder: 9,
   run: () => {
     void saveCurrentFile();
   },
@@ -1088,8 +1433,6 @@ editor.addAction({
   id: 'antigravity.selectAllMatches',
   label: 'Select All Matching Text',
   keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL],
-  contextMenuGroupId: '1_modification',
-  contextMenuOrder: 1.5,
   run: () => {
     selectAllMatches();
   },
@@ -1160,6 +1503,7 @@ function updateSelectionMatches() {
 editor.onMouseDown(() => {
   isPointerDown = true;
   hideSelectionPopover();
+  closeContextMenu();
 });
 
 window.addEventListener('mouseup', () => {
@@ -1169,8 +1513,34 @@ window.addEventListener('mouseup', () => {
   }
 });
 
+// Trigger native-style context menu anywhere inside the file viewer area
+elEditorWrap.addEventListener('contextmenu', (e) => {
+  if (!elSqDialog.classList.contains('hidden') && elSqDialog.contains(e.target as Node)) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  openContextMenu(e.clientX, e.clientY);
+});
+
+elCtxMenu.addEventListener('mousedown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+});
+
+window.addEventListener('mousedown', (e) => {
+  if (!elCtxMenu.classList.contains('hidden') && !elCtxMenu.contains(e.target as Node)) {
+    closeContextMenu();
+  }
+});
+
+window.addEventListener('blur', () => {
+  closeContextMenu();
+});
+
 editor.onDidScrollChange(() => {
   hideSelectionPopover();
+  closeContextMenu();
 });
 
 editor.onDidChangeCursorSelection(() => {
@@ -1224,10 +1594,15 @@ async function loadFile(name: string, resourceUri: string, forceReload = false) 
     }
 
     let text = '';
-    if (typeof item.text === 'string') {
+    let rawBytes: Uint8Array;
+    if (typeof item.blob === 'string') {
+      rawBytes = base64ToBytes(item.blob);
+      text = decodeUtf8Bytes(rawBytes);
+    } else if (typeof item.text === 'string') {
       text = item.text;
-    } else if (typeof item.blob === 'string') {
-      text = decodeBase64Utf8(item.blob);
+      rawBytes = new TextEncoder().encode(text);
+    } else {
+      rawBytes = new Uint8Array(0);
     }
 
     const lang = detectLanguage(currentFileName);
@@ -1235,6 +1610,9 @@ async function loadFile(name: string, resourceUri: string, forceReload = false) 
     const newModel = monaco.editor.createModel(text, lang);
     editor.setModel(newModel);
     if (oldModel) oldModel.dispose();
+
+    // Resolve exact local filesystem path in background for Copy File Path & Reveal in Explorer
+    void resolveLocalFilePath(currentFileName, rawBytes);
 
     savedVersionId = newModel.getAlternativeVersionId();
     isDirty = false;
@@ -1326,6 +1704,11 @@ editor.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.KeyZ, () => {
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   if (key === 'escape') {
+    if (!elCtxMenu.classList.contains('hidden')) {
+      e.preventDefault();
+      closeContextMenu();
+      return;
+    }
     if (!elSqDialog.classList.contains('hidden')) {
       e.preventDefault();
       closeSideQuestionDialog();

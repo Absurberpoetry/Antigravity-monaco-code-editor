@@ -266,6 +266,104 @@ html, body {
   margin: 1px 4px !important;
 }
 
+/* Antigravity-native rounded context menu */
+.ag-ctx-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 214px;
+  max-width: 300px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #202022;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58), 0 2px 6px rgba(0, 0, 0, 0.32);
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+:root[data-theme="light"] .ag-ctx-menu {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.ag-ctx-menu.hidden {
+  display: none;
+}
+
+.ag-ctx-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: 100%;
+  height: 30px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #ececef;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.08s ease;
+}
+
+:root[data-theme="light"] .ag-ctx-item {
+  color: #18181b;
+}
+
+.ag-ctx-item:hover:not(.disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="light"] .ag-ctx-item:hover:not(.disabled) {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.ag-ctx-item.disabled {
+  color: rgba(255, 255, 255, 0.34);
+  cursor: default;
+}
+
+:root[data-theme="light"] .ag-ctx-item.disabled {
+  color: rgba(0, 0, 0, 0.34);
+}
+
+.ag-ctx-kbd {
+  font-family: inherit;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+:root[data-theme="light"] .ag-ctx-kbd {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.ag-ctx-item.disabled .ag-ctx-kbd {
+  color: rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme="light"] .ag-ctx-item.disabled .ag-ctx-kbd {
+  color: rgba(0, 0, 0, 0.24);
+}
+
+.ag-ctx-sep {
+  height: 1px;
+  margin: 4px 8px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme="light"] .ag-ctx-sep {
+  background: rgba(0, 0, 0, 0.08);
+}
+
 /* Antigravity-native floating selection capsule: Quote Ctrl+L | Side Question Ctrl+E */
 .sel-popover {
   position: absolute;

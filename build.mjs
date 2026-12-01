@@ -141,6 +141,9 @@ ${safeCss}
       <div id="loading-overlay" class="overlay">
         <div class="overlay-card">正在打开文件...</div>
       </div>
+
+      <!-- Native Antigravity-style custom context menu -->
+      <div id="ag-context-menu" class="ag-ctx-menu hidden" role="menu"></div>
     </div>
     <div id="statusbar">
       <div class="sb-left">
