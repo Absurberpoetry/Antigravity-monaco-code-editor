@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "monaco-code-editor",
   "displayName": "Antigravity Monaco Code Editor",
-  "version": "1.1.0",
-  "description": "VS Code Monaco editor for Antigravity file tabs with occurrence highlighting, multi-cursor editing, minimap, Quote, Side Question, and local save.",
+  "version": "1.2.0",
+  "description": "VS Code Monaco code editor & zoomable image viewer for Antigravity tabs with occurrence highlighting, Quote, Side Question, Copy File Path, and Reveal in Explorer.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Open a code file in this project so I can edit it with Antigravity Monaco Code Editor",

@@ -17,7 +17,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const APP_RESOURCE_URI = 'ui://monaco-code-editor/editor.html';
+const IMAGE_RESOURCE_URI = 'ui://monaco-code-editor/image-viewer.html';
 const APP_MIME_TYPE = 'text/html;profile=mcp-app';
+
+const IMAGE_EXTENSIONS = [
+  '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.ico', '.svg',
+];
 
 const SUPPORTED_EXTENSIONS = [
   '.js', '.jsx', '.mjs', '.cjs',
@@ -65,6 +70,13 @@ function getHtmlPath(): string {
   return path.join(__dirname, 'editor.html');
 }
 
+function getImageHtmlPath(): string {
+  if (process.env.MONACO_IMAGE_VIEWER_HTML) {
+    return process.env.MONACO_IMAGE_VIEWER_HTML;
+  }
+  return path.join(__dirname, 'image-viewer.html');
+}
+
 function sha256Buffer(buf: Buffer): string {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
@@ -75,6 +87,7 @@ function getSearchRoots(): Array<{ dir: string; maxDepth: number }> {
     { dir: process.cwd(), maxDepth: 6 },
     { dir: path.join(home, '.gemini', 'config', 'plugins'), maxDepth: 5 },
     { dir: path.join(home, '.gemini', 'config'), maxDepth: 3 },
+    { dir: path.join(home, '.gemini', 'antigravity', 'brain'), maxDepth: 3 },
     { dir: path.join(home, 'Desktop'), maxDepth: 5 },
     { dir: path.join(home, 'Documents'), maxDepth: 4 },
     { dir: path.join(home, 'Projects'), maxDepth: 5 },
@@ -198,7 +211,7 @@ function revealInSystemExplorer(filePath: string): { ok: boolean; error?: string
 const server = new Server(
   {
     name: 'monaco-code-editor',
-    version: '1.1.0',
+    version: '1.2.0',
   },
   {
     capabilities: {
@@ -222,22 +235,11 @@ server.setRequestHandler(ListResourcesRequestSchema, async () => {
           },
         },
       },
-    ],
-  };
-});
-
-server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-  if (request.params.uri !== APP_RESOURCE_URI) {
-    throw new Error(`Unknown resource URI: ${request.params.uri}`);
-  }
-  const htmlPath = getHtmlPath();
-  const html = fs.readFileSync(htmlPath, 'utf8');
-  return {
-    contents: [
       {
-        uri: APP_RESOURCE_URI,
+        uri: IMAGE_RESOURCE_URI,
+        name: 'Antigravity Image Viewer',
+        description: 'Lightweight zoomable image viewer with Antigravity-native context menu',
         mimeType: APP_MIME_TYPE,
-        text: html,
         _meta: {
           ui: {
             prefersBorder: false,
@@ -246,6 +248,36 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
       },
     ],
   };
+});
+
+server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+  if (request.params.uri === APP_RESOURCE_URI) {
+    const html = fs.readFileSync(getHtmlPath(), 'utf8');
+    return {
+      contents: [
+        {
+          uri: APP_RESOURCE_URI,
+          mimeType: APP_MIME_TYPE,
+          text: html,
+          _meta: { ui: { prefersBorder: false } },
+        },
+      ],
+    };
+  }
+  if (request.params.uri === IMAGE_RESOURCE_URI) {
+    const html = fs.readFileSync(getImageHtmlPath(), 'utf8');
+    return {
+      contents: [
+        {
+          uri: IMAGE_RESOURCE_URI,
+          mimeType: APP_MIME_TYPE,
+          text: html,
+          _meta: { ui: { prefersBorder: false } },
+        },
+      ],
+    };
+  }
+  throw new Error(`Unknown resource URI: ${request.params.uri}`);
 });
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
@@ -278,6 +310,38 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
                 type: 'file',
                 title: 'Antigravity Monaco Code Editor',
                 extensions: SUPPORTED_EXTENSIONS,
+              },
+            ],
+          },
+        },
+      },
+      {
+        name: 'open_image_file',
+        title: 'Antigravity Image Viewer',
+        description: 'View images with zoom, pan, rotate, Copy File Path, Copy File Name, and Reveal in Explorer.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            file: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                resourceUri: { type: 'string' },
+              },
+            },
+          },
+        },
+        _meta: {
+          ui: {
+            resourceUri: IMAGE_RESOURCE_URI,
+            visibility: ['app'],
+          },
+          'com.google.antigravity/ui': {
+            entrypoints: [
+              {
+                type: 'file',
+                title: 'Image Viewer',
+                extensions: IMAGE_EXTENSIONS,
               },
             ],
           },
@@ -327,18 +391,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: rawArgs } = request.params;
   const args = (rawArgs ?? {}) as Record<string, unknown>;
 
-  if (name === 'open_code_file') {
+  if (name === 'open_code_file' || name === 'open_image_file') {
     const file = (args.file ?? {}) as { name?: string; resourceUri?: string };
     const fileName = typeof file.name === 'string' ? file.name : 'Untitled';
     const resourceUri = typeof file.resourceUri === 'string' ? file.resourceUri : '';
+    const viewerLabel = name === 'open_image_file' ? 'Antigravity Image Viewer' : 'Antigravity Monaco Code Editor';
 
     return {
       content: [
         {
           type: 'text',
           text: resourceUri
-            ? `Opened ${fileName} in Antigravity Monaco Code Editor.`
-            : 'Opened Antigravity Monaco Code Editor.',
+            ? `Opened ${fileName} in ${viewerLabel}.`
+            : `Opened ${viewerLabel}.`,
         },
       ],
       structuredContent: {

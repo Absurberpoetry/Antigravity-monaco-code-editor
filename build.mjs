@@ -170,13 +170,100 @@ const htmlOutPath = path.join(distDir, 'editor.html');
 fs.writeFileSync(htmlOutPath, html, 'utf8');
 fs.rmSync(uiOutDir, { recursive: true, force: true });
 
+// 3. Bundle lightweight Image Viewer MCP App UI
+const imgOutDir = path.join(__dirname, '.tmp-img-ui');
+fs.rmSync(imgOutDir, { recursive: true, force: true });
+fs.mkdirSync(imgOutDir, { recursive: true });
+
+await esbuild.build({
+  entryPoints: [path.join(__dirname, 'src', 'image-viewer.ts')],
+  bundle: true,
+  platform: 'browser',
+  target: 'es2022',
+  format: 'iife',
+  outdir: imgOutDir,
+  entryNames: 'bundle',
+  minify: true,
+  define: {
+    'process.env.NODE_ENV': '"production"',
+  },
+});
+
+const imgJs = fs.readFileSync(path.join(imgOutDir, 'bundle.js'), 'utf8').replace(/<\/script>/gi, '<\\/script>');
+const imgCss = fs.existsSync(path.join(imgOutDir, 'bundle.css'))
+  ? fs.readFileSync(path.join(imgOutDir, 'bundle.css'), 'utf8').replace(/<\/style>/gi, '<\\/style>')
+  : '';
+
+const imgHtml = `<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Image Viewer</title>
+  <style>
+${imgCss}
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div id="toolbar">
+      <div class="tb-left">
+        <span id="tb-meta" class="tb-meta"></span>
+      </div>
+      <div class="tb-right">
+        <button id="btn-zoom-out" class="tb-btn" type="button" title="-">-</button>
+        <span id="zoom-label" class="zoom-label">100%</span>
+        <button id="btn-zoom-in" class="tb-btn" type="button" title="+">+</button>
+        <button id="btn-fit" class="tb-btn" type="button">适应窗口</button>
+        <button id="btn-actual" class="tb-btn" type="button">100%</button>
+        <span class="tb-sep"></span>
+        <button id="btn-rotate" class="tb-btn" type="button" title="顺时针旋转 90° (R)">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v2.8h-2.8"/></svg>
+        </button>
+        <button id="btn-checker" class="tb-btn" type="button" title="切换透明背景棋盘格">
+          <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="4" height="4" opacity="0.85"/><rect x="10" y="2" width="4" height="4" opacity="0.85"/><rect x="6" y="6" width="4" height="4" opacity="0.85"/><rect x="2" y="10" width="4" height="4" opacity="0.85"/><rect x="10" y="10" width="4" height="4" opacity="0.85"/></svg>
+        </button>
+        <button id="btn-reload" class="tb-btn" type="button" title="重新加载图片">↻</button>
+      </div>
+    </div>
+    <div id="stage">
+      <img id="preview-img" alt="Image preview" />
+      <div id="loading-overlay" class="overlay">
+        <div class="overlay-card">正在加载图片...</div>
+      </div>
+      <div id="ag-ctx-menu" class="ag-ctx-menu hidden" role="menu"></div>
+    </div>
+    <div id="statusbar">
+      <div class="sb-left">
+        <span id="sb-dim"></span>
+        <span id="sb-toast" class="sb-toast"></span>
+      </div>
+      <div class="sb-right">
+        <span id="sb-size"></span>
+        <button id="sb-locale" class="sb-btn" type="button">中文</button>
+      </div>
+    </div>
+  </div>
+  <script>
+${imgJs}
+  </script>
+</body>
+</html>
+`;
+
+const imgHtmlOutPath = path.join(distDir, 'image-viewer.html');
+fs.writeFileSync(imgHtmlOutPath, imgHtml, 'utf8');
+fs.rmSync(imgOutDir, { recursive: true, force: true });
+
 const serverSize = fs.statSync(path.join(distDir, 'server.mjs')).size;
 const htmlSize = fs.statSync(htmlOutPath).size;
+const imgHtmlSize = fs.statSync(imgHtmlOutPath).size;
 console.log(`Built dist/server.mjs: ${(serverSize / 1024).toFixed(1)} KiB`);
 console.log(`Built dist/editor.html: ${(htmlSize / (1024 * 1024)).toFixed(2)} MiB (${htmlSize} bytes)`);
+console.log(`Built dist/image-viewer.html: ${(imgHtmlSize / 1024).toFixed(1)} KiB (${imgHtmlSize} bytes)`);
 
-if (htmlSize >= 10 * 1024 * 1024) {
-  console.error('ERROR: dist/editor.html exceeds Antigravity 10 MiB limit!');
+if (htmlSize >= 10 * 1024 * 1024 || imgHtmlSize >= 10 * 1024 * 1024) {
+  console.error('ERROR: HTML bundle exceeds Antigravity 10 MiB limit!');
   process.exit(1);
 }
 
@@ -194,6 +281,7 @@ if (shouldInstallLocal) {
     path.join('assets', 'logo.svg'),
     path.join('dist', 'server.mjs'),
     path.join('dist', 'editor.html'),
+    path.join('dist', 'image-viewer.html'),
   ]) {
     const src = path.join(__dirname, rel);
     const dst = path.join(targetDir, rel);

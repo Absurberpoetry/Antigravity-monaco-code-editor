@@ -73,6 +73,14 @@ try {
 
   send({
     jsonrpc: '2.0',
+    id: 7,
+    method: 'resources/read',
+    params: { uri: 'ui://monaco-code-editor/image-viewer.html' },
+  });
+  const readImgRes = await waitId(7);
+
+  send({
+    jsonrpc: '2.0',
     id: 5,
     method: 'tools/call',
     params: {
@@ -103,19 +111,25 @@ try {
   const locateRes = await waitId(6);
 
   const tool = tools.result.tools[0];
+  const imgTool = tools.result.tools.find((x) => x.name === 'open_image_file');
   const resItem = resources.result.resources[0];
   const htmlText = readRes.result.contents[0].text;
+  const imgHtmlText = readImgRes.result.contents[0].text;
 
   const summary = {
     serverInfo: init.result.serverInfo,
     toolsCount: tools.result.tools.length,
     toolName: tool.name,
+    imageToolName: imgTool?.name || null,
+    imageExtensionsCount: imgTool?._meta?.['com.google.antigravity/ui']?.entrypoints?.[0]?.extensions?.length || 0,
     resourceUri: tool._meta?.ui?.resourceUri,
     entrypoints: tool._meta?.['com.google.antigravity/ui']?.entrypoints?.length,
     extensionsCount: tool._meta?.['com.google.antigravity/ui']?.entrypoints?.[0]?.extensions?.length,
     resourceMime: resItem.mimeType,
     htmlBytes: Buffer.byteLength(htmlText, 'utf8'),
+    imgHtmlBytes: Buffer.byteLength(imgHtmlText, 'utf8'),
     hasHtmlDoc: htmlText.startsWith('<!DOCTYPE html>') && htmlText.includes('Monaco Code Editor'),
+    hasImgHtmlDoc: imgHtmlText.startsWith('<!DOCTYPE html>') && imgHtmlText.includes('Antigravity Image Viewer'),
     callStructured: callRes.result.structuredContent,
     locateMatched: Boolean(locateRes.result.structuredContent?.path),
     locatedPath: locateRes.result.structuredContent?.path || null,
@@ -124,7 +138,14 @@ try {
 
   console.log(JSON.stringify(summary, null, 2));
 
-  if (!summary.hasHtmlDoc || !summary.locateMatched || summary.htmlBytes >= 10 * 1024 * 1024 || summary.stderr) {
+  if (
+    !summary.hasHtmlDoc ||
+    !summary.hasImgHtmlDoc ||
+    !summary.locateMatched ||
+    summary.htmlBytes >= 10 * 1024 * 1024 ||
+    summary.imgHtmlBytes >= 10 * 1024 * 1024 ||
+    summary.stderr
+  ) {
     process.exitCode = 1;
   }
 } finally {
